@@ -617,14 +617,32 @@ void EpubReaderActivity::render(RenderLock&& lock) {
                                   SETTINGS.imageRendering, SETTINGS.focusReadingEnabled)) {
       LOG_DBG("ERS", "Cache not found, building...");
 
-      GUI.drawPopup(renderer, tr(STR_INDEXING));
-
-      const auto popupFn = [this]() { GUI.drawPopup(renderer, tr(STR_INDEXING)); };
+      bool indexingCancelled = false;
+      bool popupShown = false;
+      const auto popupFn = [this, &indexingCancelled, &popupShown]() -> bool {
+        if (!popupShown) {
+          GUI.drawPopup(renderer, tr(STR_INDEXING));
+          popupShown = true;
+          return true;  // first call: show popup, don't check buttons yet
+        }
+        mappedInput.update();
+        if (mappedInput.isPressed(MappedInputManager::Button::Back)) {
+          indexingCancelled = true;
+          return false;
+        }
+        return true;
+      };
 
       if (!section->createSectionFile(SETTINGS.getReaderFontId(), SETTINGS.getReaderLineCompression(),
                                       SETTINGS.extraParagraphSpacing, SETTINGS.paragraphAlignment, viewportWidth,
                                       viewportHeight, SETTINGS.hyphenationEnabled, SETTINGS.embeddedStyle,
                                       SETTINGS.imageRendering, SETTINGS.focusReadingEnabled, popupFn)) {
+        if (indexingCancelled) {
+          LOG_DBG("ERS", "Indexing cancelled by user, returning to file browser");
+          section.reset();
+          finish();
+          return;
+        }
         LOG_ERR("ERS", "Failed to persist page data to SD");
         section.reset();
         showPendingSyncSaveError();
