@@ -768,10 +768,18 @@ void EpubReaderActivity::render(RenderLock&& lock) {
           popupShown = true;
           return true;  // first call: show popup, don't check buttons yet
         }
-        mappedInput.update();
-        if (mappedInput.isPressed(MappedInputManager::Button::Back)) {
-          indexingCancelled = true;
-          return false;
+        // Pump the InputManager debounce state machine: a single update() can't
+        // commit a press because state-vs-lastState transitions reset the
+        // debounce timer. Three updates spaced by >DEBOUNCE_DELAY (5 ms) let the
+        // state stabilise so wasPressed/isPressed actually fire.
+        for (int i = 0; i < 3; ++i) {
+          mappedInput.update();
+          if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+              mappedInput.isPressed(MappedInputManager::Button::Back)) {
+            indexingCancelled = true;
+            return false;
+          }
+          delay(10);
         }
         return true;
       };
