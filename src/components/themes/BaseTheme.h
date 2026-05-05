@@ -169,8 +169,32 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
 }
 
 class BaseTheme {
+ protected:
+  // Whether the current theme should render in "dark" mode (black background,
+  // white foreground). Each subclass decides what this means visually:
+  //   - Default behaviour (this class): rely on GfxRenderer::invertScreen()
+  //     called from displayBuffer() — i.e. plain global pixel inversion.
+  //   - A subclass that overrides setDarkMode() and renders dark-aware
+  //     elements (e.g. selectively skipping inversion for cover thumbnails
+  //     or pre-rendering icons in inverted form) should opt out of the
+  //     renderer's auto-invert by returning true from suppressGlobalInvert().
+  bool darkMode = false;
+
  public:
   virtual ~BaseTheme() = default;
+
+  // Per-theme dark-mode hook. Default: just record the flag — the global
+  // invertScreen() in GfxRenderer::displayBuffer() handles the visual change.
+  // Subclasses may override to prepare per-theme dark assets / colours.
+  virtual void setDarkMode(bool enabled) { darkMode = enabled; }
+  bool isDarkMode() const { return darkMode; }
+
+  // Subclasses that fully implement their own dark-mode rendering should
+  // override this to return true. When true, GfxRenderer::displayBuffer()
+  // will NOT call invertScreen() automatically; the theme is responsible
+  // for emitting an already-dark-correct framebuffer.
+  // Default: false (i.e. rely on automatic global inversion).
+  virtual bool suppressGlobalInvert() const { return false; }
 
   // Component drawing methods
   void drawProgressBar(const GfxRenderer& renderer, Rect rect, size_t current, size_t total) const;

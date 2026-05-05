@@ -489,7 +489,13 @@ void loop() {
   halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.orientation, activityManager.isReaderActivity());
 
   renderer.setFadingFix(SETTINGS.fadingFix);
-  renderer.setDarkMode(SETTINGS.darkMode);
+  // Notify the active theme first so per-theme dark-aware rendering can react,
+  // then let the renderer know whether to apply the global invert fallback.
+  // If a theme suppresses global invert (i.e. it draws dark-correct pixels
+  // itself), we skip the renderer-level invertScreen pass.
+  auto& uiTheme = UITheme::getInstance();
+  uiTheme.setDarkMode(SETTINGS.darkMode);
+  renderer.setDarkMode(SETTINGS.darkMode && !uiTheme.suppressGlobalInvert());
 
   if (Serial && millis() - lastMemPrint >= 10000) {
     LOG_INF("MEM", "Free: %d bytes, Total: %d bytes, Min Free: %d bytes, MaxAlloc: %d bytes", ESP.getFreeHeap(),
