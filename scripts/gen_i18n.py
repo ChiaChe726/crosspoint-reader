@@ -113,6 +113,7 @@ def parse_yaml_file(filepath: str) -> Dict[str, str]:
 def load_translations(
     translations_dir: str,
     verbose: bool = False,
+    include_langs: Optional[Set[str]] = None,
 ) -> Tuple[List[str], List[str], List[str], Dict[str, List[str]], List[Set[str]]]:
     """
     Read every YAML file in *translations_dir* and return:
@@ -184,6 +185,17 @@ def load_translations(
         return (1, order_int, fname)
 
     ordered_files = sorted(parsed, key=sort_key)
+
+    # Filter to only requested languages (English always included)
+    if include_langs is not None:
+        include_upper = {c.upper() for c in include_langs} | {"EN"}
+        ordered_files = [
+            f for f in ordered_files
+            if parsed[f].get("_language_code", "").upper() in include_upper
+        ]
+        if verbose:
+            kept = [parsed[f].get("_language_code") for f in ordered_files]
+            print(f"  Language filter active: keeping {kept}")
 
     # Extract metadata
     language_codes: List[str] = []
@@ -551,15 +563,17 @@ def generate_keys_header(
 
     # V1 language.bin migration table -- frozen enum order from commit 2f969a9.
     # Maps the old uint8_t index stored on disk to the current Language enum.
-    # If a Language enum value listed here is ever removed, this will fail to
-    # compile, signalling that the migration table needs updating.
+    # Languages not present in the current build (filtered out) fall back to EN.
     v1_codes = [
         "EN", "ES", "FR", "DE", "CS", "PT", "RU", "SV", "RO", "CA", "UK",
         "BE", "IT", "PL", "FI", "DA", "NL", "TR", "KK", "HU", "LT", "SI",
     ]
+    active_lang_set = set(languages)
+    v1_entries = [c if c in active_lang_set else "EN" for c in v1_codes]
     lines.append("// V1 language.bin migration table (frozen enum order from 2f969a9)")
+    lines.append("// Languages absent from this build fall back to EN.")
     lines.append("constexpr Language V1_LANGUAGES[] = {")
-    lines.append("    " + ", ".join(f"Language::{c}" for c in v1_codes) + ",")
+    lines.append("    " + ", ".join(f"Language::{c}" for c in v1_entries) + ",")
     lines.append("};")
     lines.append(
         f"constexpr uint8_t V1_LANGUAGE_COUNT = {len(v1_codes)};"
@@ -824,6 +838,7 @@ def main(
     src_dirs: Optional[List[str]] = None,
     strip_unused: bool = False,
     verbose: bool = False,
+    include_langs: Optional[List[str]] = None,
 ) -> None:
     # Default paths (relative to project root)
     default_translations_dir = "lib/I18n/translations"
@@ -856,8 +871,9 @@ def main(
         print()
 
     try:
+        lang_filter = set(include_langs) if include_langs else None
         languages, language_names, string_keys, translations, inherited_sets = (
-            load_translations(translations_dir, verbose)
+            load_translations(translations_dir, verbose, lang_filter)
         )
 
         # --- Unused-string detection ---
@@ -987,17 +1003,32 @@ if __name__ == "__main__":
         action="store_true",
         help="Print per-key INFO/WARNING messages and file generation details",
     )
+    parser.add_argument(
+        "--include-langs",
+        metavar="CODES",
+        default=None,
+        help="Comma-separated language codes to include (e.g. EN,ZH). English always included.",
+    )
     args = parser.parse_args()
+    include = [c.strip().upper() for c in args.include_langs.split(",")] if args.include_langs else None
     main(
         args.translations_dir,
         args.output_dir,
         args.src_dirs,
         args.strip_unused,
         args.verbose,
+        include,
     )
 else:
     try:
         Import("env")
-        main(strip_unused=True)
+        # Read from platformio.ini custom option first, then OS env var
+        try:
+            langs_opt = env.GetProjectOption("custom_i18n_languages", default=None)
+        except Exception:
+            langs_opt = None
+        langs_raw = langs_opt or os.environ.get("I18N_LANGUAGES")
+        include_langs = [c.strip().upper() for c in langs_raw.split(",")] if langs_raw else None
+        main(strip_unused=True, include_langs=include_langs)
     except NameError:
         pass
