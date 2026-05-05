@@ -1264,17 +1264,14 @@ bool ChapterHtmlSlimParser::parseAndBuildPages() {
     return false;
   }
 
-  // Get file size to decide whether to show indexing popup.
-  if (popupFn && file.size() >= MIN_SIZE_FOR_POPUP) {
-    popupFn();
-  }
-
   XML_SetUserData(parser, this);
   XML_SetElementHandler(parser, startElement, endElement);
   XML_SetCharacterDataHandler(parser, characterData);
 
   // Compute the time taken to parse and build pages
   const uint32_t chapterStartTime = millis();
+  bool popupShown = false;
+  uint16_t parseIterCount = 0;
   do {
     void* const buf = XML_GetBuffer(parser, PARSE_BUFFER_SIZE);
     if (!buf) {
@@ -1301,6 +1298,20 @@ bool ChapterHtmlSlimParser::parseAndBuildPages() {
       destroyXmlParser(parser);
       file.close();
       return false;
+    }
+
+    if (popupFn) {
+      if (!popupShown && file.size() >= MIN_SIZE_FOR_POPUP) {
+        popupFn();  // first call: show popup; return value not used yet
+        popupShown = true;
+      } else if (popupShown && ++parseIterCount % 25 == 0) {
+        if (!popupFn()) {  // user pressed Back → cancel
+          LOG_DBG("EHP", "Indexing cancelled by user");
+          destroyXmlParser(parser);
+          file.close();
+          return false;
+        }
+      }
     }
   } while (!done);
   LOG_DBG("EHP", "Time to parse and build pages: %lu ms", millis() - chapterStartTime);
