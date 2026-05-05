@@ -1108,13 +1108,18 @@ bool ChapterHtmlSlimParser::parseAndBuildPages() {
       if (!popupShown && file.size() >= MIN_SIZE_FOR_POPUP) {
         popupFn();  // first call: show popup; return value not used yet
         popupShown = true;
-      } else if (popupShown && ++parseIterCount % 25 == 0) {
+      } else if (popupShown) {
+        // Poll every parse iteration (~1 KB of HTML) so a held Back button is
+        // observed within tens of ms. The popupFn itself pumps the debounce
+        // state machine; calling it sparsely (every 25 iters) was too rare for
+        // the InputManager to commit a press between buffers.
         if (!popupFn()) {  // user pressed Back → cancel
           LOG_DBG("EHP", "Indexing cancelled by user");
           destroyXmlParser(parser);
           file.close();
           return false;
         }
+        (void)parseIterCount;  // legacy throttle no longer used
       }
     }
   } while (!done);
