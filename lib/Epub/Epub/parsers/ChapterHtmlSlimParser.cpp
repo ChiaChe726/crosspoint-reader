@@ -15,6 +15,7 @@
 #include "../converters/ImageDecoderFactory.h"
 #include "../converters/ImageToFramebufferDecoder.h"
 #include "../htmlEntities.h"
+#include <Sc2TcTable.h>
 
 // Minimum file size (in bytes) to show indexing popup - smaller chapters don't benefit from it
 constexpr size_t MIN_SIZE_FOR_POPUP = 10 * 1024;  // 10KB
@@ -771,6 +772,35 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
   }
 
   for (int i = 0; i < len; i++) {
+    // SC→TC char-level conversion (3-byte UTF-8 sequences in BMP only).
+    // CJK Unified Ideographs are always 3-byte UTF-8; converted TC codepoint
+    // is also 3-byte → in-place encode is safe. If no mapping exists, fall
+    // through and let the byte-by-byte path append unchanged.
+    {
+      const uint8_t b0 = static_cast<uint8_t>(s[i]);
+      if ((b0 & 0xF0) == 0xE0 && i + 2 < len) {
+        const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+        const uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+        if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) {
+          const uint32_t cp = (static_cast<uint32_t>(b0 & 0x0F) << 12) |
+                              (static_cast<uint32_t>(b1 & 0x3F) << 6) |
+                              static_cast<uint32_t>(b2 & 0x3F);
+          const uint32_t tc = sc2tc::convert(cp);
+          if (tc != cp) {
+            // Need 3 bytes free in partWordBuffer; flush if not enough.
+            if (self->partWordBufferIndex + 3 > MAX_WORD_SIZE) {
+              self->flushPartWordBuffer();
+            }
+            self->partWordBuffer[self->partWordBufferIndex++] = static_cast<char>(0xE0 | (tc >> 12));
+            self->partWordBuffer[self->partWordBufferIndex++] = static_cast<char>(0x80 | ((tc >> 6) & 0x3F));
+            self->partWordBuffer[self->partWordBufferIndex++] = static_cast<char>(0x80 | (tc & 0x3F));
+            i += 2;  // for-loop's i++ advances past third byte
+            continue;
+          }
+        }
+      }
+    }
+
     if (isWhitespace(s[i])) {
       // Currently looking at whitespace, if there's anything in the partWordBuffer, flush it
       if (self->partWordBufferIndex > 0) {
