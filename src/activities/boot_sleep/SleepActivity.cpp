@@ -163,6 +163,7 @@ void SleepActivity::renderDefaultSleepScreen() const {
     renderer.invertScreen();
   }
 
+  renderer.setDarkMode(false);  // Sleep screen manages its own inversion
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 
@@ -218,6 +219,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap) const {
     renderer.invertScreen();
   }
 
+  renderer.setDarkMode(false);  // Sleep screen manages its own inversion
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 
   if (hasGreyscale) {
@@ -325,5 +327,6 @@ void SleepActivity::renderLastScreenSleepScreen() const {
 
 void SleepActivity::renderBlankSleepScreen() const {
   renderer.clearScreen();
+  renderer.setDarkMode(false);  // Sleep screen manages its own inversion
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
