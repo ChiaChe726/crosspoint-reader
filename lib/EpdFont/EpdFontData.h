@@ -130,3 +130,21 @@ typedef struct {
   const EpdLigaturePair* ligaturePairs;  ///< Sorted ligature pair table (nullptr if none)
   uint32_t ligaturePairCount;            ///< Number of entries in ligaturePairs
 } EpdFontData;
+
+/// Per-glyph access shim — abstraction over how glyph metadata is stored.
+///
+/// The current implementation always returns `&font->glyph[idx]` (resident
+/// array, fully in RAM). The shim exists so future implementations (e.g.
+/// SD-paged glyph metadata for full-coverage CJK fonts that don't fit in
+/// RAM) can plug in without touching every glyph-access call site.
+///
+/// Callers must use this accessor instead of indexing `font->glyph[]`
+/// directly; the linter / future PR will catch direct accesses.
+///
+/// Lifetime: the returned pointer is valid for the lifetime of the
+/// EpdFontData (resident-array fonts) or until the next call to this
+/// function on the same font (paged-metadata fonts — to be added in a
+/// follow-up PR introducing the cpf v2.1 paged format).
+inline const EpdGlyph* epdGlyphAt(const EpdFontData* font, uint32_t glyphIndex) {
+  return &font->glyph[glyphIndex];
+}
