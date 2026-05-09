@@ -1032,6 +1032,17 @@ int SdCardFont::buildAdvanceTable(const char* utf8Text, uint8_t styleMask) {
   styleMask = resolveStyleMask(styleMask);
   if (styleMask == 0) return 0;
 
+  // Match EpdFontFamily's rendering fallback: when a requested style is absent
+  // from a single-style SD font, layout must measure with regular instead of
+  // returning zero-width words.
+  if (styles_[0].present) {
+    for (uint8_t si = 1; si < MAX_STYLES; si++) {
+      if ((styleMask & (1 << si)) && !styles_[si].present) {
+        styleMask |= 1;
+      }
+    }
+  }
+
   // Note: advance table is preserved across calls. We only fetch codepoints
   // not already present, then merge them in. Use clearPersistentCache() to
   // wipe the table when the font/size/family changes.
