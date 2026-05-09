@@ -6,6 +6,7 @@
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/StringUtils.h"
 
 int EpubReaderChapterSelectionActivity::getTotalItems() const { return epub->getTocItemsCount(); }
 
@@ -87,7 +88,8 @@ void EpubReaderChapterSelectionActivity::render(RenderLock&&) {
                [this](int index) {
                  auto item = epub->getTocItem(index);
                  std::string indent((item.level - 1) * 2, ' ');
-                 return indent + item.title;
+                 const std::string chapterFallback = std::string("Chapter ") + std::to_string(index + 1);
+                 return indent + StringUtils::uiSafeLabelOrFallback(item.title, chapterFallback);
                });
 
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
