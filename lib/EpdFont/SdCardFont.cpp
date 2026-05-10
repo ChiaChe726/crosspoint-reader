@@ -97,6 +97,7 @@ void SdCardFont::freeAll() {
   }
   styleCount_ = 0;
   contentHash_ = 0;
+  fallbackStyle_ = 0;
   loaded_ = false;
 }
 
@@ -483,6 +484,15 @@ bool SdCardFont::load(const char* path) {
 
   styleCount_ = styleCount;
   contentHash_ = hash;
+  fallbackStyle_ = 0;
+  if (!styles_[0].present) {
+    for (uint8_t i = 1; i < MAX_STYLES; i++) {
+      if (styles_[i].present) {
+        fallbackStyle_ = i;
+        break;
+      }
+    }
+  }
 
   // Load full intervals into RAM for each present style
   for (uint8_t i = 0; i < MAX_STYLES; i++) {
@@ -997,7 +1007,7 @@ bool SdCardFont::hasAdvanceTable() const {
 }
 
 uint16_t SdCardFont::getAdvance(uint32_t codepoint, uint8_t style) const {
-  style &= (MAX_STYLES - 1);
+  style = resolveStyle(style);
   if (!advanceTable_[style]) return 0;
   const AdvanceEntry* table = advanceTable_[style];
   const uint32_t size = advanceTableSize_[style];

@@ -78,6 +78,10 @@ class SdCardFont {
   // styles that need cache/advance preparation.
   uint8_t resolveStyleMask(uint8_t styleMask) const;
 
+  // Style used when a requested face is absent. Prefers regular, then the first
+  // available face so single-style non-regular fonts remain usable.
+  uint8_t fallbackStyle() const { return fallbackStyle_; }
+
   // Number of styles present in this font file.
   uint8_t styleCount() const { return styleCount_; }
 
@@ -224,6 +228,7 @@ class SdCardFont {
 
   Stats stats_;
   uint32_t contentHash_ = 0;
+  uint8_t fallbackStyle_ = 0;
   bool loaded_ = false;
 
   // Per-style helpers
