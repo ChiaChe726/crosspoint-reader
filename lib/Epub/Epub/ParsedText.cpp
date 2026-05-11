@@ -602,8 +602,8 @@ void ParsedText::layoutAndExtractCjkLines(const GfxRenderer& renderer, const int
       xpos += unit.width;
     }
 
-    processLine(
-        std::make_shared<TextBlock>(std::move(lineWords), std::move(lineXPos), std::move(lineWordStyles), blockStyle));
+    processLine(std::make_shared<TextBlock>(std::move(lineWords), std::move(lineXPos), std::move(lineWordStyles),
+                                            std::vector<uint8_t>{}, std::vector<uint16_t>{}, blockStyle));
   };
 
   size_t lineStart = 0;
