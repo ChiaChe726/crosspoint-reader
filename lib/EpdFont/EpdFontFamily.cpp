@@ -1,49 +1,86 @@
 #include "EpdFontFamily.h"
 
-const EpdFont* EpdFontFamily::getFont(const Style style) const {
-  // Extract font style bits (ignore UNDERLINE bit for font selection)
+const EpdFont* EpdFontFamily::fontInTier(const StyleSet& tier, const Style style) {
   const bool hasBold = (style & BOLD) != 0;
   const bool hasItalic = (style & ITALIC) != 0;
 
   if (hasBold && hasItalic) {
-    if (boldItalic) return boldItalic;
-    if (bold) return bold;
-    if (italic) return italic;
-  } else if (hasBold && bold) {
-    return bold;
-  } else if (hasItalic && italic) {
-    return italic;
+    if (tier.boldItalic) return tier.boldItalic;
+    if (tier.bold) return tier.bold;
+    if (tier.italic) return tier.italic;
+  } else if (hasBold && tier.bold) {
+    return tier.bold;
+  } else if (hasItalic && tier.italic) {
+    return tier.italic;
   }
 
-  return regular;
+  return tier.regular;
 }
+
+bool EpdFontFamily::tierLacksStyle(const StyleSet& tier, const Style style) {
+  const bool hasBold = (style & BOLD) != 0;
+  const bool hasItalic = (style & ITALIC) != 0;
+  if (hasBold && hasItalic) return tier.boldItalic == nullptr && tier.bold == nullptr;
+  if (hasBold) return tier.bold == nullptr;
+  if (hasItalic) return tier.italic == nullptr;
+  return tier.regular == nullptr;
+}
+
+EpdFontFamily& EpdFontFamily::addFallback(const StyleSet& tier) {
+  if (tierCount_ < MAX_TIERS) {
+    tiers_[tierCount_++] = tier;
+  }
+  return *this;
+}
+
+void EpdFontFamily::clearFallbacks() { tierCount_ = 1; }
 
 void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const Style style) const {
-  getFont(style)->getTextDimensions(string, w, h);
+  // Use primary tier for line metrics — fallback glyphs only contribute advance, not height.
+  fontInTier(tiers_[0], style)->getTextDimensions(string, w, h);
 }
 
-const EpdFontData* EpdFontFamily::getData(const Style style) const { return getFont(style)->data; }
+const EpdFontData* EpdFontFamily::getData(const Style style) const { return fontInTier(tiers_[0], style)->data; }
 
 const EpdGlyph* EpdFontFamily::getGlyph(const uint32_t cp, const Style style) const {
-  return getFont(style)->getGlyph(cp);
+  return resolveGlyph(cp, style).glyph;
+}
+
+EpdFontFamily::ResolvedGlyph EpdFontFamily::resolveGlyph(const uint32_t cp, const Style style) const {
+  for (uint8_t i = 0; i < tierCount_; i++) {
+    const StyleSet& tier = tiers_[i];
+    const EpdFont* font = fontInTier(tier, style);
+    if (!font) continue;
+
+    const EpdGlyph* glyph = font->getGlyph(cp);
+    if (glyph) {
+      const bool synthetic = (style & BOLD) != 0 && tierLacksStyle(tier, style);
+      return {glyph, font->data, synthetic};
+    }
+  }
+
+  // All tiers miss — return primary's .notdef-equivalent (whatever getGlyph returns for missing).
+  const EpdFont* primary = fontInTier(tiers_[0], style);
+  if (primary) {
+    return {nullptr, primary->data, false};
+  }
+  return {nullptr, nullptr, false};
 }
 
 int8_t EpdFontFamily::getKerning(const uint32_t leftCp, const uint32_t rightCp, const Style style) const {
-  return getFont(style)->getKerning(leftCp, rightCp);
+  // Only kern within the primary tier — cross-tier kerning is undefined.
+  const EpdFont* font = fontInTier(tiers_[0], style);
+  if (!font) return 0;
+  if (!font->getGlyph(leftCp) || !font->getGlyph(rightCp)) return 0;
+  return font->getKerning(leftCp, rightCp);
 }
 
 uint32_t EpdFontFamily::applyLigatures(const uint32_t cp, const char*& text, const Style style) const {
-  return getFont(style)->applyLigatures(cp, text);
+  // Ligatures only from the primary tier — fallback fonts shouldn't influence Latin ligatures.
+  return fontInTier(tiers_[0], style)->applyLigatures(cp, text);
 }
 
 bool EpdFontFamily::needsSyntheticBold(const Style style) const {
-  if ((style & BOLD) == 0) {
-    return false;
-  }
-
-  if ((style & ITALIC) != 0) {
-    return boldItalic == nullptr && bold == nullptr;
-  }
-
-  return bold == nullptr;
+  if ((style & BOLD) == 0) return false;
+  return tierLacksStyle(tiers_[0], style);
 }
