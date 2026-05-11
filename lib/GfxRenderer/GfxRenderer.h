@@ -75,6 +75,13 @@ class GfxRenderer {
   // Setup
   void begin();  // must be called right after display.begin()
   void insertFont(int fontId, EpdFontFamily font);
+  // Adds a fallback tier to an already-inserted font family. Returns false if fontId
+  // is unknown or the family is already at MAX_TIERS. The tier holds raw EpdFont*
+  // pointers; the caller is responsible for keeping their backing storage alive
+  // (e.g. clearing the fallback via clearFontFallbacks before freeing an SdCardFont).
+  bool addFontFallback(int fontId, const StyleSet& tier);
+  // Removes all fallback tiers from the named font family (keeping the primary tier).
+  void clearFontFallbacks(int fontId);
   // Clears both the flash-font map and any SD-font registration for fontId.
   // Coupled to avoid dangling SdCardFont* in sdCardFonts_ when callers free
   // the underlying SdCardFont and forget the SD-side unregister.

@@ -6,6 +6,16 @@
 #include <SdCardFont.h>
 #include <SdCardFontRegistry.h>
 
+#include "../../src/fontIds.h"
+
+// Font IDs that receive the SD-loaded family as a fallback tier so UI strings
+// (book titles, settings labels, etc.) can render codepoints absent from the
+// flash-built UI fonts. Reader fonts are left alone — readers use the SD font
+// directly via SETTINGS.fontFamily, so they don't need fallback wiring.
+static constexpr int UI_FALLBACK_FONT_IDS[] = {
+    UI_10_FONT_ID, UI_12_FONT_ID, SMALL_FONT_ID,
+};
+
 SdCardFontManager::~SdCardFontManager() {
   for (auto& lf : loaded_) {
     delete lf.font;
@@ -73,12 +83,31 @@ bool SdCardFontManager::loadFamily(const SdCardFontFamilyInfo& family, GfxRender
                            font->getEpdFont(3));
   renderer.insertFont(fontId, fontFamily);
 
+  // Attach this SD family as a fallback tier on the built-in UI fonts so codepoints
+  // absent from the flash-built Latin set (CJK, kana, fullwidth, ...) are picked up
+  // from the SD font at render time. clearFontFallbacks() in unloadAll() clears these
+  // before SdCardFont* gets freed.
+  const StyleSet cjkTier{
+      font->getEpdFont(font->fallbackStyle()),
+      font->getEpdFont(1),
+      font->getEpdFont(2),
+      font->getEpdFont(3),
+  };
+  for (int uiFontId : UI_FALLBACK_FONT_IDS) {
+    renderer.addFontFallback(uiFontId, cjkTier);
+  }
+
   loadedFamilyName_ = family.name;
   loadedPointSize_ = selected->pointSize;
   return true;
 }
 
 void SdCardFontManager::unloadAll(GfxRenderer& renderer) {
+  // Clear UI fallback tiers BEFORE deleting the SdCardFont objects so dangling
+  // EpdFont* in EpdFontFamily tiers don't get rendered after free.
+  for (int uiFontId : UI_FALLBACK_FONT_IDS) {
+    renderer.clearFontFallbacks(uiFontId);
+  }
   renderer.clearSdCardFonts();
   for (auto& lf : loaded_) {
     renderer.removeFont(lf.fontId);

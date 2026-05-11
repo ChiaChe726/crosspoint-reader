@@ -84,6 +84,25 @@ void GfxRenderer::insertFont(const int fontId, EpdFontFamily font) {
   }
 }
 
+bool GfxRenderer::addFontFallback(const int fontId, const StyleSet& tier) {
+  auto it = fontMap.find(fontId);
+  if (it == fontMap.end()) {
+    LOG_ERR("GFX", "addFontFallback: unknown font ID %d", fontId);
+    return false;
+  }
+  if (it->second.tierCount() >= EpdFontFamily::MAX_TIERS) {
+    LOG_ERR("GFX", "addFontFallback: font ID %d already at MAX_TIERS", fontId);
+    return false;
+  }
+  it->second.addFallback(tier);
+  return true;
+}
+
+void GfxRenderer::clearFontFallbacks(const int fontId) {
+  auto it = fontMap.find(fontId);
+  if (it != fontMap.end()) it->second.clearFallbacks();
+}
+
 // Translate logical (x,y) coordinates to physical panel coordinates based on current orientation
 // This should always be inlined for better performance
 static inline void rotateCoordinates(const GfxRenderer::Orientation orientation, const int x, const int y, int* phyX,
@@ -126,13 +145,15 @@ template <TextRotation rotation>
 static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode renderMode,
                            const EpdFontFamily& fontFamily, const uint32_t cp, int cursorX, int cursorY,
                            const bool pixelState, const EpdFontFamily::Style style) {
-  const EpdGlyph* glyph = fontFamily.getGlyph(cp, style);
+  const auto resolved = fontFamily.resolveGlyph(cp, style);
+  const EpdGlyph* glyph = resolved.glyph;
   if (!glyph) {
     LOG_ERR("GFX", "No glyph for codepoint %d", cp);
     return;
   }
 
-  const EpdFontData* fontData = fontFamily.getData(style);
+  // Use the *resolving tier's* font data so bitmap pointers stay consistent with the glyph metadata.
+  const EpdFontData* fontData = resolved.data;
   const bool is2Bit = fontData->is2Bit;
   const uint8_t width = glyph->width;
   const uint8_t height = glyph->height;

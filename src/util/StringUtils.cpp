@@ -5,17 +5,13 @@
 namespace StringUtils {
 namespace {
 
-bool isUnsupportedUiCodepoint(uint32_t cp) {
-  return (cp >= 0x2E80 && cp <= 0x2EFF) ||  // CJK radicals
-         (cp >= 0x2F00 && cp <= 0x2FDF) ||  // Kangxi radicals
-         (cp >= 0x3000 && cp <= 0x303F) ||  // CJK symbols and punctuation
-         (cp >= 0x3040 && cp <= 0x30FF) ||  // Hiragana, Katakana
-         (cp >= 0x31F0 && cp <= 0x31FF) ||  // Katakana phonetic extensions
-         (cp >= 0x3400 && cp <= 0x9FFF) ||  // CJK ideographs
-         (cp >= 0xAC00 && cp <= 0xD7AF) ||  // Hangul syllables
-         (cp >= 0xF900 && cp <= 0xFAFF) ||  // CJK compatibility ideographs
-         (cp >= 0xFF00 && cp <= 0xFFEF) ||  // Fullwidth forms / halfwidth kana
-         (cp >= 0x20000 && cp <= 0x2FA1F);  // CJK extensions
+bool isUnsupportedUiCodepoint(uint32_t /*cp*/) {
+  // With the EpdFontFamily fallback chain, codepoints outside the primary UI font
+  // are picked up from the SD CJK fallback tier at render time. The previous
+  // hardcoded CJK/kana/hangul whitelist no longer applies. Missing glyphs degrade
+  // gracefully (logged then skipped) without needing pre-filtering at the string
+  // layer.
+  return false;
 }
 
 std::string trimAsciiSpacesAndDots(std::string text) {
