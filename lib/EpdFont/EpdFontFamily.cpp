@@ -47,22 +47,25 @@ const EpdGlyph* EpdFontFamily::getGlyph(const uint32_t cp, const Style style) co
 }
 
 EpdFontFamily::ResolvedGlyph EpdFontFamily::resolveGlyph(const uint32_t cp, const Style style) const {
+  // Walk tiers and use tryGetGlyph (strict miss = nullptr) so we actually fall through to
+  // the next tier when the current tier lacks the codepoint. getGlyph would have returned
+  // REPLACEMENT_GLYPH instead of nullptr, masking misses.
   for (uint8_t i = 0; i < tierCount_; i++) {
     const StyleSet& tier = tiers_[i];
     const EpdFont* font = fontInTier(tier, style);
     if (!font) continue;
 
-    const EpdGlyph* glyph = font->getGlyph(cp);
+    const EpdGlyph* glyph = font->tryGetGlyph(cp);
     if (glyph) {
       const bool synthetic = (style & BOLD) != 0 && tierLacksStyle(tier, style);
       return {glyph, font->data, synthetic};
     }
   }
 
-  // All tiers miss — return primary's .notdef-equivalent (whatever getGlyph returns for missing).
+  // All tiers miss — return primary's REPLACEMENT_GLYPH (tofu) so something visible renders.
   const EpdFont* primary = fontInTier(tiers_[0], style);
   if (primary) {
-    return {nullptr, primary->data, false};
+    return {primary->getGlyph(cp), primary->data, false};
   }
   return {nullptr, nullptr, false};
 }

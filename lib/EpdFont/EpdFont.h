@@ -12,6 +12,11 @@ class EpdFont {
 
   const EpdGlyph* getGlyph(uint32_t cp) const;
 
+  /// Like getGlyph() but returns nullptr if the codepoint is not actually covered by
+  /// this font — does NOT fall back to REPLACEMENT_GLYPH (tofu). Used by the
+  /// FontStack fallback chain to detect a real miss and try the next tier.
+  const EpdGlyph* tryGetGlyph(uint32_t cp) const;
+
   /// Returns the kerning adjustment (4.4 fixed-point in pixels) between two codepoints.
   /// Returns 0 if no kerning data exists for the pair.
   int8_t getKerning(uint32_t leftCp, uint32_t rightCp) const;
