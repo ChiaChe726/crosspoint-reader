@@ -232,3 +232,18 @@ families:
       italic:     {url: "https://raw.githubusercontent.com/jacobxperez/lexica-ultralegible/main/fonts/ttf/LexicaUltralegible-Italic.ttf"}
       bolditalic: {url: "https://raw.githubusercontent.com/jacobxperez/lexica-ultralegible/main/fonts/ttf/LexicaUltralegible-BoldItalic.ttf"}
 
+  # ── CJK (Traditional Chinese) ──────────────────────────────────────────
+  # Reading font for Chinese ebooks. The built-in reader fonts ship no CJK
+  # glyphs (Flash budget), so reading Chinese requires an SD font. The 'cjk'
+  # preset covers CJK Unified Ideographs + kana + CJK punctuation/fullwidth.
+  # Regular-only: the renderer's synthetic bold + style fallback cover the
+  # bold/italic styles, keeping the .cpfont size manageable. Simplified-
+  # Chinese books are converted to Traditional at parse time (SC->TC Stage A),
+  # so a TC-only reading font is sufficient.
+  - name: NotoSansCJKtc
+    description: "Noto Sans CJK Traditional Chinese — reading (CJK Unified + kana)"
+    intervals: cjk
+    sizes: [14, 16]
+    styles:
+      regular: {url: "https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/TraditionalChinese/NotoSansCJKtc-Regular.otf"}
+
